@@ -1,27 +1,34 @@
 import streamlit as st
 from graph import audit_graph
+from samples import SAMPLES, strip_issue_comments
 
 st.set_page_config(page_title="LangGraph Code Auditor", layout="wide")
 st.title("Self-Correcting Code & PR Auditor")
 st.caption("Stateful Cyclic Agent built with LangGraph, Pydantic Structured Outputs, and AST Static Analysis")
 
-DEFAULT_CODE = '''def fetch_user_data(user_id, query_filter):
-    API_KEY = "sk-live-9988776655"
-    if user_id == None:
-        return eval(query_filter)
-    users = ["alice", "bob"]
-    return users[user_id]
-'''
-
 col1, col2 = st.columns([1, 1])
 
 with col1:
     st.subheader("Input Code & Requirements")
+    sample_name = st.selectbox("Choose a flawed code sample", list(SAMPLES.keys()))
+    sample = SAMPLES[sample_name]
+    # Keys include the sample name so the widgets reset when the selection changes
     requirements = st.text_input(
         "Target Requirements",
-        value="Safely fetch user by integer index without hardcoded secrets, eval, or IndexError.",
+        value=sample["requirements"],
+        key=f"req_{sample_name}",
     )
-    code_input = st.text_area("Python Snippet", value=DEFAULT_CODE, height=220)
+    code_input = st.text_area(
+        "Python Snippet (issues are annotated with `# ISSUE:` comments; you can edit freely)",
+        value=sample["code"],
+        height=320,
+        key=f"code_{sample_name}",
+    )
+    blind = st.checkbox(
+        "Blind audit: hide the `# ISSUE:` comments from the agent",
+        value=True,
+        help="On: the agent only sees the raw code. Off: the hints are sent along with it.",
+    )
     run_btn = st.button("Run Agent Audit", type="primary")
 
     with st.expander("View Compiled LangGraph Topology (Mermaid)"):
@@ -31,7 +38,7 @@ with col2:
     st.subheader("Live Graph Execution Trace")
     if run_btn:
         initial_state = {
-            "code": code_input,
+            "code": strip_issue_comments(code_input) if blind else code_input,
             "requirements": requirements,
             "static_findings": [],
             "draft_review": {},
