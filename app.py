@@ -19,15 +19,10 @@ with col1:
         key=f"req_{sample_name}",
     )
     code_input = st.text_area(
-        "Python Snippet (issues are annotated with `# ISSUE:` comments; you can edit freely)",
+        "Python Snippet (`# ISSUE:` comments are for viewers only and are hidden from the agent; you can edit freely)",
         value=sample["code"],
         height=320,
         key=f"code_{sample_name}",
-    )
-    blind = st.checkbox(
-        "Blind audit: hide the `# ISSUE:` comments from the agent",
-        value=True,
-        help="On: the agent only sees the raw code. Off: the hints are sent along with it.",
     )
     run_btn = st.button("Run Agent Audit", type="primary")
 
@@ -37,8 +32,12 @@ with col1:
 with col2:
     st.subheader("Live Graph Execution Trace")
     if run_btn:
+        code_to_send = strip_issue_comments(code_input)
+        with st.expander("Code sent to the agent (ISSUE comments removed)", expanded=True):
+            st.code(code_to_send, language="python")
+
         initial_state = {
-            "code": strip_issue_comments(code_input) if blind else code_input,
+            "code": code_to_send,
             "requirements": requirements,
             "static_findings": [],
             "draft_review": {},
